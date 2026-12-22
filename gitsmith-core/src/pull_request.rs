@@ -133,8 +133,8 @@ pub async fn list_pull_requests_with_timeout(
                 && let Some(existing) = prs.get_mut(&original_id)
             {
                 // Update the existing PR
-                if existing.created_at < event.created_at.as_u64() {
-                    existing.updated_at = Some(event.created_at.as_u64());
+                if existing.created_at < event.created_at.as_secs() {
+                    existing.updated_at = Some(event.created_at.as_secs());
                     existing.description = pr.description;
                     existing.status = PullRequestStatus::Updated;
                 }
@@ -184,7 +184,7 @@ fn event_to_pull_request(event: &Event) -> Result<PullRequest> {
         title,
         description: event.content.clone(),
         author: event.pubkey.to_string(),
-        created_at: event.created_at.as_u64(),
+        created_at: event.created_at.as_secs(),
         updated_at: None,
         patches_count,
         root_commit,

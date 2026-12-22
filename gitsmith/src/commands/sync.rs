@@ -111,7 +111,7 @@ pub async fn handle_sync_command(args: SyncArgs) -> Result<()> {
                 eprintln!(
                     "\nLast updated: {timestamp}",
                     timestamp = chrono::DateTime::from_timestamp(
-                        latest_state.created_at.as_u64() as i64,
+                        latest_state.created_at.as_secs() as i64,
                         0
                     )
                     .map(|dt| dt.format("%Y-%m-%d %H:%M:%S UTC").to_string())

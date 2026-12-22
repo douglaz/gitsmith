@@ -11,6 +11,7 @@ struct McpRequest {
     jsonrpc: String,
     method: String,
     params: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
     id: Option<u64>,
 }
 
