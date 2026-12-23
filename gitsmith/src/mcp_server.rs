@@ -7,8 +7,8 @@ use rmcp::{
     ErrorData as McpError, RoleServer,
     handler::server::ServerHandler,
     model::{
-        CallToolRequestParam, CallToolResult, Content, ListToolsResult, PaginatedRequestParam,
-        ServerCapabilities, ServerInfo, Tool,
+        CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ListToolsResult,
+        PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
     },
     schemars,
     service::{RequestContext, ServiceExt},
@@ -236,52 +236,52 @@ impl GitSmithMcpServer {
     async fn account_import(&self, req: AccountImportRequest) -> CallToolResult {
         // The actual login function takes nsec/hex and password
         match account::login(&req.private_key, &req.name) {
-            Ok(_) => CallToolResult::success(vec![Content::text(
+            Ok(_) => CallToolResult::success(vec![ContentBlock::text(
                 serde_json::json!({
                     "success": true,
                     "message": "Account imported and set as active"
                 })
                 .to_string(),
             )]),
-            Err(e) => CallToolResult::error(vec![Content::text(format!("Error: {e}"))]),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {e}"))]),
         }
     }
 
     #[tool(description = "Logout from active account")]
     async fn account_logout(&self) -> CallToolResult {
         match account::logout() {
-            Ok(_) => CallToolResult::success(vec![Content::text(
+            Ok(_) => CallToolResult::success(vec![ContentBlock::text(
                 serde_json::json!({
                     "success": true,
                     "message": "Logged out successfully"
                 })
                 .to_string(),
             )]),
-            Err(e) => CallToolResult::error(vec![Content::text(format!("Error: {e}"))]),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {e}"))]),
         }
     }
 
     #[tool(description = "List all gitsmith accounts")]
     async fn account_list(&self) -> CallToolResult {
         match account::list_accounts() {
-            Ok(accounts) => CallToolResult::success(vec![Content::text(
+            Ok(accounts) => CallToolResult::success(vec![ContentBlock::text(
                 serde_json::to_string_pretty(&accounts).unwrap_or_else(|e| e.to_string()),
             )]),
-            Err(e) => CallToolResult::error(vec![Content::text(format!("Error: {e}"))]),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {e}"))]),
         }
     }
 
     #[tool(description = "Export active account private key")]
     async fn account_export(&self, req: AccountExportRequest) -> CallToolResult {
         match account::export_keys(&req.password) {
-            Ok(nsec) => CallToolResult::success(vec![Content::text(
+            Ok(nsec) => CallToolResult::success(vec![ContentBlock::text(
                 serde_json::json!({
                     "success": true,
                     "nsec": nsec
                 })
                 .to_string(),
             )]),
-            Err(e) => CallToolResult::error(vec![Content::text(format!("Error: {e}"))]),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {e}"))]),
         }
     }
 
@@ -292,7 +292,7 @@ impl GitSmithMcpServer {
         let keys = match req.private_key.parse::<Keys>() {
             Ok(k) => k,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Invalid private key: {e}"
                 ))]);
             }
@@ -311,7 +311,7 @@ impl GitSmithMcpServer {
             match detect_from_git(&repo_path) {
                 Ok(detected) => detected.root_commit,
                 Err(e) => {
-                    return CallToolResult::error(vec![Content::text(format!(
+                    return CallToolResult::error(vec![ContentBlock::text(format!(
                         "Failed to detect root commit: {e}"
                     ))]);
                 }
@@ -336,10 +336,10 @@ impl GitSmithMcpServer {
         };
 
         match announce_repository(announcement, &keys.secret_key().to_secret_hex(), config).await {
-            Ok(result) => CallToolResult::success(vec![Content::text(
+            Ok(result) => CallToolResult::success(vec![ContentBlock::text(
                 serde_json::to_string_pretty(&result).unwrap_or_else(|e| e.to_string()),
             )]),
-            Err(e) => CallToolResult::error(vec![Content::text(format!("Error: {e}"))]),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {e}"))]),
         }
     }
 
@@ -351,10 +351,10 @@ impl GitSmithMcpServer {
             .unwrap_or_else(|| PathBuf::from("."));
 
         match detect_from_git(&repo_path) {
-            Ok(announcement) => CallToolResult::success(vec![Content::text(
+            Ok(announcement) => CallToolResult::success(vec![ContentBlock::text(
                 serde_json::to_string_pretty(&announcement).unwrap_or_else(|e| e.to_string()),
             )]),
-            Err(e) => CallToolResult::error(vec![Content::text(format!("Error: {e}"))]),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {e}"))]),
         }
     }
 
@@ -366,10 +366,10 @@ impl GitSmithMcpServer {
             .unwrap_or_else(|| PathBuf::from("."));
 
         match repo::get_git_state(&repo_path, &req.identifier) {
-            Ok(state) => CallToolResult::success(vec![Content::text(
+            Ok(state) => CallToolResult::success(vec![ContentBlock::text(
                 serde_json::to_string_pretty(&state).unwrap_or_else(|e| e.to_string()),
             )]),
-            Err(e) => CallToolResult::error(vec![Content::text(format!("Error: {e}"))]),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {e}"))]),
         }
     }
 
@@ -391,11 +391,11 @@ impl GitSmithMcpServer {
                     ];
                 }
 
-                CallToolResult::success(vec![Content::text(
+                CallToolResult::success(vec![ContentBlock::text(
                     serde_json::to_string_pretty(&announcement).unwrap_or_else(|e| e.to_string()),
                 )])
             }
-            Err(e) => CallToolResult::error(vec![Content::text(format!("Error: {e}"))]),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {e}"))]),
         }
     }
 
@@ -410,7 +410,7 @@ impl GitSmithMcpServer {
         let repo_announcement = match detect_from_git(&repo_path) {
             Ok(a) => a,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to detect repository: {e}"
                 ))]);
             }
@@ -420,7 +420,7 @@ impl GitSmithMcpServer {
         let local_state = match repo::get_git_state(&repo_path, &repo_announcement.identifier) {
             Ok(s) => s,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to get local git state: {e}"
                 ))]);
             }
@@ -428,7 +428,7 @@ impl GitSmithMcpServer {
 
         // If no relays configured, just return local state
         if repo_announcement.relays.is_empty() {
-            return CallToolResult::success(vec![Content::text(
+            return CallToolResult::success(vec![ContentBlock::text(
                 serde_json::json!({
                     "repository": repo_announcement.name,
                     "identifier": repo_announcement.identifier,
@@ -459,7 +459,7 @@ impl GitSmithMcpServer {
         let events = match client.fetch_events(filter, Duration::from_secs(5)).await {
             Ok(events) => events,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to fetch events from relays: {e}"
                 ))]);
             }
@@ -473,7 +473,7 @@ impl GitSmithMcpServer {
             }
         }
 
-        CallToolResult::success(vec![Content::text(
+        CallToolResult::success(vec![ContentBlock::text(
             serde_json::json!({
                 "repository": repo_announcement.name,
                 "identifier": repo_announcement.identifier,
@@ -492,7 +492,7 @@ impl GitSmithMcpServer {
         let keys = match account::get_active_keys(&req.password) {
             Ok(k) => k,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to get account keys: {e}"
                 ))]);
             }
@@ -507,7 +507,7 @@ impl GitSmithMcpServer {
         let repo_announcement = match detect_from_git(&repo_path) {
             Ok(a) => a,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to detect repository: {e}"
                 ))]);
             }
@@ -518,14 +518,16 @@ impl GitSmithMcpServer {
         let patches_list = match patches::generate_patches(&repo_path, Some(since), None) {
             Ok(p) => p,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to generate patches: {e}"
                 ))]);
             }
         };
 
         if patches_list.is_empty() {
-            return CallToolResult::error(vec![Content::text("No patches to send".to_string())]);
+            return CallToolResult::error(vec![ContentBlock::text(
+                "No patches to send".to_string(),
+            )]);
         }
 
         // Create repository coordinate
@@ -547,7 +549,7 @@ impl GitSmithMcpServer {
         ) {
             Ok(e) => e,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to create PR events: {e}"
                 ))]);
             }
@@ -555,7 +557,7 @@ impl GitSmithMcpServer {
 
         // Send to relays
         if repo_announcement.relays.is_empty() {
-            return CallToolResult::error(vec![Content::text(
+            return CallToolResult::error(vec![ContentBlock::text(
                 "No relays configured for repository".to_string(),
             )]);
         }
@@ -586,7 +588,7 @@ impl GitSmithMcpServer {
             }
         }
 
-        CallToolResult::success(vec![Content::text(
+        CallToolResult::success(vec![ContentBlock::text(
             serde_json::json!({
                 "success": true,
                 "successes": successes,
@@ -603,7 +605,7 @@ impl GitSmithMcpServer {
         let keys = match account::get_active_keys(&req.password) {
             Ok(k) => k,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to get account keys: {e}"
                 ))]);
             }
@@ -618,7 +620,7 @@ impl GitSmithMcpServer {
         let repo_announcement = match detect_from_git(&repo_path) {
             Ok(a) => a,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to detect repository: {e}"
                 ))]);
             }
@@ -636,10 +638,10 @@ impl GitSmithMcpServer {
 
         // List PRs
         match pull_request::list_pull_requests(&repo_coordinate, repo_announcement.relays).await {
-            Ok(prs) => CallToolResult::success(vec![Content::text(
+            Ok(prs) => CallToolResult::success(vec![ContentBlock::text(
                 serde_json::to_string_pretty(&prs).unwrap_or_else(|e| e.to_string()),
             )]),
-            Err(e) => CallToolResult::error(vec![Content::text(format!("Error: {e}"))]),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {e}"))]),
         }
     }
 
@@ -649,7 +651,7 @@ impl GitSmithMcpServer {
         let keys = match account::get_active_keys(&req.password) {
             Ok(k) => k,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to get account keys: {e}"
                 ))]);
             }
@@ -664,14 +666,14 @@ impl GitSmithMcpServer {
         let repo_announcement = match detect_from_git(&repo_path) {
             Ok(a) => a,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to detect repository: {e}"
                 ))]);
             }
         };
 
         if repo_announcement.relays.is_empty() {
-            return CallToolResult::error(vec![Content::text(
+            return CallToolResult::error(vec![ContentBlock::text(
                 "No relays configured for repository".to_string(),
             )]);
         }
@@ -680,7 +682,7 @@ impl GitSmithMcpServer {
         let event_id = match EventId::from_hex(&req.event_id) {
             Ok(id) => id,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Invalid event ID: {e}"
                 ))]);
             }
@@ -702,7 +704,7 @@ impl GitSmithMcpServer {
         let events = match client.fetch_events(filter, Duration::from_secs(5)).await {
             Ok(events) => events,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to fetch PR from relays: {e}"
                 ))]);
             }
@@ -711,7 +713,7 @@ impl GitSmithMcpServer {
         let events_vec: Vec<Event> = events.into_iter().collect();
 
         if events_vec.is_empty() {
-            return CallToolResult::error(vec![Content::text(
+            return CallToolResult::error(vec![ContentBlock::text(
                 "Pull request not found on any relay".to_string(),
             )]);
         }
@@ -726,7 +728,7 @@ impl GitSmithMcpServer {
             "tags": event.tags,
         });
 
-        CallToolResult::success(vec![Content::text(
+        CallToolResult::success(vec![ContentBlock::text(
             serde_json::to_string_pretty(&pr_data).unwrap_or_else(|e| e.to_string()),
         )])
     }
@@ -738,7 +740,7 @@ impl GitSmithMcpServer {
         let keys = match account::get_active_keys(&req.password) {
             Ok(k) => k,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to get account keys: {e}"
                 ))]);
             }
@@ -753,7 +755,7 @@ impl GitSmithMcpServer {
         let repo_announcement = match detect_from_git(&repo_path) {
             Ok(a) => a,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to detect repository: {e}"
                 ))]);
             }
@@ -764,14 +766,16 @@ impl GitSmithMcpServer {
         let patches_list = match patches::generate_patches(&repo_path, Some(since), None) {
             Ok(p) => p,
             Err(e) => {
-                return CallToolResult::error(vec![Content::text(format!(
+                return CallToolResult::error(vec![ContentBlock::text(format!(
                     "Failed to generate patches: {e}"
                 ))]);
             }
         };
 
         if patches_list.is_empty() {
-            return CallToolResult::error(vec![Content::text("No patches to send".to_string())]);
+            return CallToolResult::error(vec![ContentBlock::text(
+                "No patches to send".to_string(),
+            )]);
         }
 
         // Send patches as individual events
@@ -817,7 +821,7 @@ impl GitSmithMcpServer {
             }
         }
 
-        CallToolResult::success(vec![Content::text(
+        CallToolResult::success(vec![ContentBlock::text(
             serde_json::json!({
                 "success": true,
                 "successes": successes,
@@ -838,43 +842,32 @@ impl GitSmithMcpServer {
         let since = req.since.as_deref().unwrap_or("HEAD~1");
 
         match patches::generate_patches(&repo_path, Some(since), None) {
-            Ok(patches_list) => CallToolResult::success(vec![Content::text(
+            Ok(patches_list) => CallToolResult::success(vec![ContentBlock::text(
                 serde_json::json!({
                     "patches": patches_list,
                     "count": patches_list.len()
                 })
                 .to_string(),
             )]),
-            Err(e) => CallToolResult::error(vec![Content::text(format!("Error: {e}"))]),
+            Err(e) => CallToolResult::error(vec![ContentBlock::text(format!("Error: {e}"))]),
         }
     }
 }
 
 // Helper function to create a Tool with proper types
 fn create_tool(name: &'static str, description: &'static str, schema: serde_json::Value) -> Tool {
-    Tool {
-        name: name.into(),
-        title: None,
-        description: Some(description.into()),
-        input_schema: Arc::new(schema.as_object().unwrap().clone()),
-        output_schema: None,
-        annotations: None,
-        icons: None,
-    }
+    Tool::new(name, description, schema.as_object().unwrap().clone())
 }
 
 // Implement ServerHandler trait
 impl ServerHandler for GitSmithMcpServer {
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo {
-            capabilities: ServerCapabilities::builder().enable_tools().build(),
-            ..Default::default()
-        }
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
     }
 
     async fn list_tools(
         &self,
-        _request: Option<PaginatedRequestParam>,
+        _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, McpError> {
         let tools = vec![
@@ -1163,23 +1156,20 @@ impl ServerHandler for GitSmithMcpServer {
             ),
         ];
 
-        Ok(ListToolsResult {
-            tools,
-            next_cursor: None,
-        })
+        Ok(ListToolsResult::with_all_items(tools))
     }
 
     async fn call_tool(
         &self,
-        request: CallToolRequestParam,
+        request: CallToolRequestParams,
         _context: RequestContext<RoleServer>,
-    ) -> Result<CallToolResult, McpError> {
+    ) -> Result<CallToolResponse, McpError> {
         let args = request.arguments.unwrap_or_default();
 
-        match request.name.as_ref() {
+        let result = match request.name.as_ref() {
             "account_login" => {
                 // Login is not really usable via MCP since it needs the actual nsec
-                Ok(CallToolResult::error(vec![Content::text(
+                Ok(CallToolResult::error(vec![ContentBlock::text(
                     "Login requires nsec/hex key. Use account_import instead".to_string(),
                 )]))
             }
@@ -1449,6 +1439,7 @@ impl ServerHandler for GitSmithMcpServer {
                 format!("Tool '{name}' not found", name = request.name),
                 None,
             )),
-        }
+        };
+        result.map(Into::into)
     }
 }
